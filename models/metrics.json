@@ -1,0 +1,6 @@
+{
+  "roc_auc": 0.9983160514551249,
+  "avg_precision": 0.9946398045151175,
+  "threshold": 0.9822857975959778,
+  "best_model": "XGBoost"
+}

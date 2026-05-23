@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FraudSentinel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0a0b0f;
+  --ink2:#111318;
+  --ink3:#181c24;
+  --ink4:#1e2330;
+  --wire:#252d3a;
+  --wire2:#2f3a4a;
+  --dim:#4a5568;
+  --dim2:#64748b;
+  --fg:#dce6f0;
+  --fg2:#a8b8cc;
+  --go:#00e5a0;
+  --go2:#00b87d;
+  --rx:#ff4d6d;
+  --rx2:#c0392b;
+  --warn:#f59e0b;
+  --info:#38bdf8;
+  --purple:#a78bfa;
+  --mono:'Space Mono',monospace;
+  --body:'DM Sans',sans-serif;
+  --r4:4px;--r6:6px;--r8:8px;--r12:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--ink);color:var(--fg);font-family:var(--body);font-size:14px;line-height:1.5}
+
+/* ── Noise overlay ── */
+body::before{content:'';position:fixed;inset:0;opacity:.025;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  pointer-events:none;z-index:0}
+
+/* ── Scanlines ── */
+body::after{content:'';position:fixed;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,229,160,.007) 3px,rgba(0,229,160,.007) 4px);
+  pointer-events:none;z-index:0}
+
+/* ── Auth screens ── */
+#authWrap{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse at 50% 0%,rgba(0,229,160,.08) 0%,transparent 60%),var(--ink)}
+.auth-panel{width:420px;background:var(--ink2);border:1px solid var(--wire);border-radius:var(--r12);
+  overflow:hidden;box-shadow:0 0 80px rgba(0,0,0,.6),0 0 0 1px rgba(0,229,160,.06)}
+
+.auth-brand{padding:28px 32px 20px;border-bottom:1px solid var(--wire);
+  display:flex;align-items:center;gap:12px}
+.auth-logo-ring{width:32px;height:32px;border-radius:50%;border:2px solid var(--go);
+  display:flex;align-items:center;justify-content:center;position:relative;flex-shrink:0}
+.auth-logo-ring::after{content:'';width:8px;height:8px;border-radius:50%;background:var(--go);
+  animation:corePulse 2s infinite}
+@keyframes corePulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+.auth-brand-text{font-family:var(--mono);font-size:16px;font-weight:700;letter-spacing:.06em}
+.auth-brand-text span{color:var(--go)}
+.auth-brand-sub{font-size:11px;color:var(--dim2);font-family:var(--mono)}
+
+.auth-tabs{display:flex;border-bottom:1px solid var(--wire)}
+.auth-tab{flex:1;padding:14px;text-align:center;font-family:var(--mono);font-size:11px;font-weight:700;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--dim2);cursor:pointer;
+  border-bottom:2px solid transparent;transition:all .2s}
+.auth-tab.active{color:var(--go);border-bottom-color:var(--go)}
+.auth-tab:hover:not(.active){color:var(--fg)}
+
+.auth-form{padding:28px 32px;display:flex;flex-direction:column;gap:16px}
+.auth-form.hidden{display:none}
+
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim2);font-family:var(--mono)}
+.field input,.field select{background:var(--ink3);border:1px solid var(--wire);border-radius:var(--r6);
+  padding:10px 14px;color:var(--fg);font-family:var(--mono);font-size:13px;outline:none;
+  transition:border-color .2s}
+.field input:focus,.field select:focus{border-color:var(--go)}
+.field input::placeholder{color:var(--dim)}
+.field select option{background:var(--ink3)}
+
+.auth-err{background:rgba(255,77,109,.1);border:1px solid rgba(255,77,109,.3);border-radius:var(--r6);
+  padding:10px 14px;font-family:var(--mono);font-size:11px;color:var(--rx);display:none}
+.auth-err.show{display:block}
+.auth-ok{background:rgba(0,229,160,.08);border:1px solid rgba(0,229,160,.25);border-radius:var(--r6);
+  padding:10px 14px;font-family:var(--mono);font-size:11px;color:var(--go);display:none}
+.auth-ok.show{display:block}
+
+.auth-btn{padding:12px;border-radius:var(--r6);border:none;cursor:pointer;font-family:var(--mono);
+  font-size:12px;font-weight:700;letter-spacing:.06em;transition:all .2s}
+.auth-btn.primary{background:var(--go);color:#000}
+.auth-btn.primary:hover{background:var(--go2)}
+.auth-btn.primary:disabled{opacity:.4;cursor:not-allowed}
+
+.auth-hint{font-size:11px;color:var(--dim2);text-align:center;font-family:var(--mono)}
+.auth-hint a{color:var(--go);cursor:pointer;text-decoration:none}
+
+.pw-strength{height:3px;border-radius:2px;background:var(--wire);margin-top:4px;overflow:hidden}
+.pw-strength-fill{height:100%;border-radius:2px;transition:all .3s;width:0}
+
+/* ── App layout ── */
+#appWrap{display:none;flex-direction:column;height:100vh;position:relative;z-index:1}
+
+/* ── Header ── */
+.hdr{height:50px;background:rgba(10,11,15,.9);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--wire);padding:0 24px;display:flex;align-items:center;gap:16px;
+  position:sticky;top:0;z-index:40}
+.hdr-logo{font-family:var(--mono);font-size:13px;font-weight:700;letter-spacing:.08em;
+  display:flex;align-items:center;gap:8px}
+.hdr-logo-dot{width:8px;height:8px;border-radius:50%;background:var(--go);
+  box-shadow:0 0 8px var(--go);animation:corePulse 2s infinite}
+.hdr-badge{font-family:var(--mono);font-size:9px;font-weight:700;padding:2px 7px;border-radius:3px;
+  background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.25);color:var(--info);letter-spacing:.06em}
+.hdr-right{margin-left:auto;display:flex;align-items:center;gap:16px}
+.hdr-user{font-family:var(--mono);font-size:11px;color:var(--dim2);display:flex;align-items:center;gap:8px}
+.hdr-user-dot{width:6px;height:6px;border-radius:50%;background:var(--go)}
+.hdr-role{font-size:9px;padding:2px 6px;border-radius:3px;font-weight:700;letter-spacing:.05em}
+.hdr-role.admin{background:rgba(167,139,250,.15);color:var(--purple);border:1px solid rgba(167,139,250,.3)}
+.hdr-role.analyst{background:rgba(0,229,160,.1);color:var(--go);border:1px solid rgba(0,229,160,.25)}
+.hdr-logout{font-family:var(--mono);font-size:10px;color:var(--dim2);cursor:pointer;
+  padding:4px 10px;border:1px solid var(--wire);border-radius:var(--r4);transition:all .15s}
+.hdr-logout:hover{color:var(--rx);border-color:rgba(255,77,109,.4)}
+
+/* ── Body ── */
+.body-layout{display:grid;grid-template-columns:300px 1fr;flex:1;overflow:hidden}
+
+/* ── Sidebar ── */
+.sidebar{background:var(--ink2);border-right:1px solid var(--wire);
+  display:flex;flex-direction:column;overflow-y:auto;padding:20px 16px;gap:20px}
+.sb-section{display:flex;flex-direction:column;gap:10px}
+.sb-label{font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--dim2);padding-bottom:6px;border-bottom:1px solid var(--wire)}
+
+/* Upload */
+.upload-zone{border:1.5px dashed var(--wire2);border-radius:var(--r8);padding:20px 14px;
+  text-align:center;cursor:pointer;transition:all .2s;background:var(--ink3);position:relative}
+.upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--go);background:rgba(0,229,160,.03)}
+.upload-zone.ok{border-color:var(--go);border-style:solid;background:rgba(0,229,160,.04)}
+.upload-zone.err{border-color:var(--rx);border-style:solid}
+.upload-ico{font-size:24px;opacity:.4;margin-bottom:6px}
+.upload-title{font-size:12px;font-weight:600;color:var(--fg);margin-bottom:3px}
+.upload-sub{font-size:10px;color:var(--dim2);font-family:var(--mono);line-height:1.5}
+
+/* Threshold */
+.thresh-row{display:flex;align-items:center;gap:10px}
+.thresh-slider{flex:1;-webkit-appearance:none;height:3px;border-radius:2px;
+  background:var(--wire2);outline:none;cursor:pointer}
+.thresh-slider::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;
+  border-radius:50%;background:var(--go);border:2px solid var(--ink);cursor:pointer}
+.thresh-num{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--go);min-width:38px;text-align:right}
+
+/* API endpoint preview */
+.endpoint-pill{background:var(--ink3);border:1px solid var(--wire);border-radius:var(--r6);
+  padding:8px 12px;font-family:var(--mono);font-size:10px;display:flex;align-items:center;gap:8px}
+.method{font-weight:700;color:var(--go);min-width:28px}
+.ep-path{color:var(--fg2)}
+
+/* Model info */
+.mi-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--wire);
+  border:1px solid var(--wire);border-radius:var(--r6);overflow:hidden}
+.mi-cell{background:var(--ink3);padding:8px 10px}
+.mi-k{font-family:var(--mono);font-size:9px;color:var(--dim2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}
+.mi-v{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--fg)}
+.mi-v.g{color:var(--go)}
+
+/* Run button */
+.run-btn{width:100%;padding:13px;border-radius:var(--r8);border:none;cursor:pointer;
+  font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.06em;
+  background:linear-gradient(135deg,var(--go) 0%,var(--go2) 100%);color:#000;
+  transition:all .2s;position:relative;overflow:hidden}
+.run-btn::after{content:'';position:absolute;inset:0;background:rgba(255,255,255,0);transition:.2s}
+.run-btn:hover::after{background:rgba(255,255,255,.08)}
+.run-btn:disabled{opacity:.35;cursor:not-allowed}
+.run-btn.loading{background:var(--ink3);color:var(--go);border:1px solid var(--go)}
+
+/* ── Main panel ── */
+.main{display:flex;flex-direction:column;overflow:hidden;padding:20px}
+.main-scroll{flex:1;overflow-y:auto}
+
+/* Stats strip */
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:18px}
+.stat{background:var(--ink2);border:1px solid var(--wire);border-radius:var(--r8);
+  padding:14px 16px;position:relative;overflow:hidden;transition:border-color .2s}
+.stat::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.stat.s0::before{background:var(--dim)}
+.stat.s1::before{background:var(--rx)}
+.stat.s2::before{background:var(--go)}
+.stat.s3::before{background:var(--warn)}
+.stat.s4::before{background:var(--info)}
+.stat-lbl{font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--dim2);margin-bottom:6px}
+.stat-val{font-family:var(--mono);font-size:24px;font-weight:700;line-height:1}
+.stat.s1 .stat-val{color:var(--rx)}
+.stat.s2 .stat-val{color:var(--go)}
+.stat.s3 .stat-val{color:var(--warn)}
+.stat.s4 .stat-val{color:var(--info)}
+.stat-sub{font-size:10px;color:var(--dim2);margin-top:4px;font-family:var(--mono)}
+
+/* Toolbar */
+.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.fbtn{font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  padding:5px 12px;border-radius:var(--r4);border:1px solid var(--wire2);background:transparent;
+  color:var(--dim2);cursor:pointer;transition:all .15s}
+.fbtn:hover{color:var(--fg);border-color:var(--wire2)}
+.fbtn.a{background:rgba(0,229,160,.1);border-color:var(--go);color:var(--go)}
+.fbtn.c.a{background:rgba(255,77,109,.1);border-color:var(--rx);color:var(--rx)}
+.fbtn.h.a{background:rgba(245,158,11,.1);border-color:var(--warn);color:var(--warn)}
+.fbtn.m.a{background:rgba(56,189,248,.08);border-color:var(--info);color:var(--info)}
+.fbtn.l.a{background:rgba(0,229,160,.08);border-color:var(--go);color:var(--go)}
+.sb{margin-left:auto;background:var(--ink2);border:1px solid var(--wire);border-radius:var(--r4);
+  padding:5px 12px;color:var(--fg);font-family:var(--mono);font-size:11px;width:180px;outline:none}
+.sb:focus{border-color:var(--info)}
+.sb::placeholder{color:var(--dim)}
+.exp-btn{font-family:var(--mono);font-size:9px;font-weight:700;padding:5px 12px;
+  border-radius:var(--r4);border:1px solid rgba(56,189,248,.3);
+  background:rgba(56,189,248,.07);color:var(--info);cursor:pointer;transition:.15s}
+.exp-btn:hover{background:rgba(56,189,248,.14)}
+
+/* Table */
+.tbl-wrap{background:var(--ink2);border:1px solid var(--wire);border-radius:var(--r8);overflow:hidden}
+.tbl-top{padding:10px 16px;border-bottom:1px solid var(--wire);
+  font-family:var(--mono);font-size:10px;color:var(--dim2);display:flex;align-items:center;gap:8px}
+.rc{color:var(--fg);font-weight:700}
+table{width:100%;border-collapse:collapse}
+thead th{padding:9px 12px;text-align:left;font-family:var(--mono);font-size:9px;font-weight:700;
+  letter-spacing:.1em;text-transform:uppercase;color:var(--dim2);border-bottom:1px solid var(--wire);
+  background:var(--ink3);cursor:pointer;user-select:none;white-space:nowrap}
+thead th:hover{color:var(--fg)}
+thead th.sorted{color:var(--go)}
+tbody tr{border-bottom:1px solid rgba(255,255,255,.03);transition:background .1s;cursor:pointer}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:rgba(255,255,255,.02)}
+tbody tr.exp{background:rgba(0,229,160,.02)}
+td{padding:10px 12px;font-size:12px;vertical-align:middle;white-space:nowrap}
+
+/* Badges */
+.badge{display:inline-flex;align-items:center;font-family:var(--mono);font-size:9px;font-weight:700;
+  padding:2px 7px;border-radius:3px;letter-spacing:.06em}
+.bC{background:rgba(255,77,109,.15);border:1px solid rgba(255,77,109,.4);color:var(--rx)}
+.bH{background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.4);color:var(--warn)}
+.bM{background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.35);color:var(--info)}
+.bL{background:rgba(0,229,160,.1);border:1px solid rgba(0,229,160,.35);color:var(--go)}
+
+/* Prob bar */
+.pc{display:flex;align-items:center;gap:8px;min-width:110px}
+.pb{flex:1;height:3px;background:var(--wire);border-radius:2px;min-width:50px}
+.pf{height:100%;border-radius:2px}
+.pv{font-family:var(--mono);font-size:11px;font-weight:700;min-width:42px;text-align:right}
+
+/* Expand */
+.detail-tr td{padding:0}
+.dp{padding:16px 20px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;
+  background:var(--ink3);border-top:1px solid var(--wire)}
+.dp-h{font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--dim2);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--wire)}
+.dp-r{display:flex;justify-content:space-between;margin-bottom:5px;font-size:11px;font-family:var(--mono)}
+.dk{color:var(--dim2)}.dv{color:var(--fg);font-weight:500}
+.dv.flag{color:var(--rx)}.dv.ok{color:var(--go)}
+.sig-list{display:flex;flex-direction:column;gap:4px}
+.sig{font-family:var(--mono);font-size:10px;padding:4px 8px;border-radius:3px;
+  background:rgba(255,77,109,.07);border-left:2px solid var(--rx);color:#ff8fa0}
+.sig-none{font-family:var(--mono);font-size:11px;color:var(--go)}
+.rec{margin-top:10px;padding:10px 12px;border-radius:var(--r6);font-family:var(--mono);font-size:10px;line-height:1.5;font-weight:500}
+.rC{background:rgba(255,77,109,.07);border:1px solid rgba(255,77,109,.22);color:var(--rx)}
+.rH{background:rgba(245,158,11,.07);border:1px solid rgba(245,158,11,.22);color:var(--warn)}
+.rM{background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.2);color:var(--info)}
+.rL{background:rgba(0,229,160,.06);border:1px solid rgba(0,229,160,.2);color:var(--go)}
+
+/* API response panel */
+.api-log{background:var(--ink);border:1px solid var(--wire);border-radius:var(--r6);
+  padding:12px;font-family:var(--mono);font-size:10px;max-height:160px;overflow-y:auto;
+  line-height:1.7;margin-bottom:14px;display:none}
+.api-log.show{display:block}
+.log-line{display:flex;gap:8px}
+.log-time{color:var(--dim2)}
+.log-ok{color:var(--go)}
+.log-err{color:var(--rx)}
+.log-info{color:var(--info)}
+
+/* Empty */
+.empty{text-align:center;padding:60px 20px;color:var(--dim2);font-family:var(--mono)}
+.ei{font-size:32px;margin-bottom:14px;opacity:.2}
+.et{font-size:14px;color:var(--fg2);margin-bottom:8px;font-weight:600}
+.es{font-size:11px;line-height:1.8}
+.es code{background:var(--ink3);padding:1px 5px;border-radius:3px;color:var(--info);font-size:10px}
+
+/* Loading spinner */
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(0,229,160,.3);
+  border-top-color:var(--go);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Progress */
+.prog-wrap{margin-top:8px;display:none}
+.prog-bar{height:2px;background:var(--wire);border-radius:2px;overflow:hidden}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--go),var(--info));width:0;transition:width .2s}
+.prog-lbl{font-family:var(--mono);font-size:9px;color:var(--dim2);margin-top:4px}
+
+/* Toast */
+.toast{position:fixed;bottom:20px;right:20px;z-index:999;
+  background:var(--ink3);border:1px solid var(--wire2);border-radius:var(--r8);
+  padding:10px 16px;font-family:var(--mono);font-size:11px;
+  opacity:0;transform:translateY(6px);transition:all .25s;pointer-events:none;
+  display:flex;align-items:center;gap:8px}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast.t-ok{border-color:rgba(0,229,160,.35);color:var(--go)}
+.toast.t-err{border-color:rgba(255,77,109,.35);color:var(--rx)}
+
+/* Tabs */
+.tabs{display:flex;gap:2px;margin-bottom:16px}
+.tab{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  padding:6px 14px;border-radius:var(--r4);cursor:pointer;color:var(--dim2);transition:.15s}
+.tab:hover{color:var(--fg)}
+.tab.active{background:var(--ink2);color:var(--go);border:1px solid rgba(0,229,160,.2)}
+
+/* History table */
+.hist-empty{font-family:var(--mono);font-size:11px;color:var(--dim2);padding:20px;text-align:center}
+
+@media(max-width:800px){
+  .body-layout{grid-template-columns:1fr}
+  .sidebar{display:none}
+  .stats{grid-template-columns:repeat(3,1fr)}
+  .dp{grid-template-columns:1fr}
+  .auth-panel{width:calc(100% - 32px)}
+}
+</style>
+</head>
+<body>
+
+<!-- ══ AUTH SCREEN ══════════════════════════════════════════════════════════ -->
+<div id="authWrap">
+  <div class="auth-panel">
+    <div class="auth-brand">
+      <div class="auth-logo-ring"></div>
+      <div>
+        <div class="auth-brand-text">FRAUD<span>SENTINEL</span></div>
+        <div class="auth-brand-sub">ML Fraud Detection · XGBoost + LightGBM</div>
+      </div>
+    </div>
+
+    <div class="auth-tabs">
+      <div class="auth-tab active" onclick="switchTab('login')">Sign In</div>
+      <div class="auth-tab" onclick="switchTab('register')">Register</div>
+    </div>
+
+    <!-- Login form -->
+    <form class="auth-form" id="loginForm" onsubmit="doLogin(event)">
+      <div class="field">
+        <label>Username</label>
+        <input id="l_user" type="text" placeholder="your_username" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input id="l_pw" type="password" placeholder="••••••••" autocomplete="current-password" required>
+      </div>
+      <div class="auth-err" id="loginErr"></div>
+      <button class="auth-btn primary" type="submit" id="loginBtn">Sign In →</button>
+      <div class="auth-hint">
+        Default admin: <code style="font-family:var(--mono);font-size:10px;color:var(--go)">admin / Admin1234!</code>
+      </div>
+    </form>
+
+    <!-- Register form -->
+    <form class="auth-form hidden" id="registerForm" onsubmit="doRegister(event)">
+      <div class="field">
+        <label>Email</label>
+        <input id="r_email" type="email" placeholder="you@bank.com" required>
+      </div>
+      <div class="field">
+        <label>Username</label>
+        <input id="r_user" type="text" placeholder="analyst_name" required>
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input id="r_pw" type="password" placeholder="Min 8 chars, 1 uppercase, 1 digit"
+               required oninput="checkPwStrength(this.value)">
+        <div class="pw-strength"><div class="pw-strength-fill" id="pwBar"></div></div>
+      </div>
+      <div class="field">
+        <label>Role</label>
+        <select id="r_role">
+          <option value="analyst">Analyst</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+      <div class="auth-err" id="regErr"></div>
+      <div class="auth-ok" id="regOk"></div>
+      <button class="auth-btn primary" type="submit" id="regBtn">Create Account →</button>
+      <div class="auth-hint">Already have an account? <a onclick="switchTab('login')">Sign in</a></div>
+    </form>
+  </div>
+</div>
+
+<!-- ══ APP ═════════════════════════════════════════════════════════════════ -->
+<div id="appWrap">
+  <!-- Header -->
+  <header class="hdr">
+    <div class="hdr-logo"><div class="hdr-logo-dot"></div>FRAUD<span style="color:var(--fg2);font-weight:400">SENTINEL</span></div>
+    <div class="hdr-badge">LIVE API</div>
+    <div class="hdr-right">
+      <div class="hdr-user">
+        <div class="hdr-user-dot"></div>
+        <span id="hdrUser">—</span>
+        <span class="hdr-role analyst" id="hdrRole">analyst</span>
+      </div>
+      <div class="hdr-logout" onclick="logout()">Sign Out</div>
+    </div>
+  </header>
+
+  <div class="body-layout">
+    <!-- ── Sidebar ── -->
+    <aside class="sidebar">
+
+      <div class="sb-section">
+        <div class="sb-label">Input Data</div>
+        <label class="upload-zone" id="uploadZone">
+          <input type="file" id="csvFile" accept=".csv">
+          <div class="upload-ico">📂</div>
+          <div class="upload-title" id="uploadTitle">Drop CSV or click</div>
+          <div class="upload-sub" id="uploadSub">sample_input.csv · raw features only</div>
+        </label>
+        <div class="prog-wrap" id="progWrap">
+          <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
+          <div class="prog-lbl" id="progLbl"></div>
+        </div>
+      </div>
+
+      <div class="sb-section">
+        <div class="sb-label">Decision Threshold</div>
+        <div class="thresh-row">
+          <span style="font-family:var(--mono);font-size:10px;color:var(--dim2)">Fraud if prob ≥</span>
+          <input class="thresh-slider" type="range" id="threshSlider" min="0.05" max="0.95" step="0.01" value="0.416">
+          <span class="thresh-num" id="threshNum">0.416</span>
+        </div>
+        <div style="font-size:10px;color:var(--dim);font-family:var(--mono);margin-top:4px">
+          ↓ lower = more sensitive (↑ recall)<br>↑ higher = more precise (↓ false alarms)
+        </div>
+      </div>
+
+      <div class="sb-section">
+        <div class="sb-label">API Endpoint</div>
+        <div class="endpoint-pill"><span class="method">POST</span><span class="ep-path">/score/batch</span></div>
+        <div class="endpoint-pill"><span class="method">GET</span><span class="ep-path">/score/history</span></div>
+        <div style="font-size:10px;color:var(--dim);font-family:var(--mono)">
+          Rates: 30/min (single) · 10/min (batch)
+        </div>
+      </div>
+
+      <div class="sb-section">
+        <div class="sb-label">Model Info</div>
+        <div class="mi-grid">
+          <div class="mi-cell"><div class="mi-k">Champion</div><div class="mi-v">Ensemble</div></div>
+          <div class="mi-cell"><div class="mi-k">Threshold</div><div class="mi-v g" id="miThresh">0.416</div></div>
+          <div class="mi-cell"><div class="mi-k">ROC-AUC</div><div class="mi-v g" id="miAuc">—</div></div>
+          <div class="mi-cell"><div class="mi-k">Avg Prec</div><div class="mi-v g" id="miAp">—</div></div>
+          <div class="mi-cell"><div class="mi-k">Features</div><div class="mi-v">28</div></div>
+          <div class="mi-cell"><div class="mi-k">Speed</div><div class="mi-v">~0.12ms</div></div>
+        </div>
+      </div>
+
+      <button class="run-btn" id="runBtn" disabled onclick="runBatch()">⚡ RUN INFERENCE</button>
+    </aside>
+
+    <!-- ── Main ── -->
+    <main class="main">
+      <!-- Tabs -->
+      <div class="tabs">
+        <div class="tab active" onclick="showTab('results',this)">Results</div>
+        <div class="tab" onclick="showTab('history',this)">My History</div>
+        <div id="adminTab" class="tab" style="display:none" onclick="showTab('admin',this)">Admin</div>
+      </div>
+
+      <!-- API log -->
+      <div class="api-log" id="apiLog"></div>
+
+      <!-- Results tab -->
+      <div id="tab-results">
+        <div class="stats">
+          <div class="stat s0"><div class="stat-lbl">Transactions</div><div class="stat-val" id="sTotal">—</div><div class="stat-sub">in batch</div></div>
+          <div class="stat s1"><div class="stat-lbl">Fraud Flagged</div><div class="stat-val" id="sFraud">—</div><div class="stat-sub" id="sFraudPct">—</div></div>
+          <div class="stat s2"><div class="stat-lbl">Legitimate</div><div class="stat-val" id="sLegit">—</div><div class="stat-sub">cleared</div></div>
+          <div class="stat s3"><div class="stat-lbl">Critical</div><div class="stat-val" id="sCrit">—</div><div class="stat-sub">block immediately</div></div>
+          <div class="stat s4"><div class="stat-lbl">Total ms</div><div class="stat-val" id="sMs">—</div><div class="stat-sub">server-side</div></div>
+        </div>
+        <div class="toolbar">
+          <button class="fbtn a" onclick="setFilter('ALL',this)">All</button>
+          <button class="fbtn c" onclick="setFilter('CRITICAL',this)">Critical</button>
+          <button class="fbtn h" onclick="setFilter('HIGH',this)">High</button>
+          <button class="fbtn m" onclick="setFilter('MEDIUM',this)">Medium</button>
+          <button class="fbtn l" onclick="setFilter('LOW',this)">Low</button>
+          <button class="fbtn" onclick="setFilter('FRAUD',this)">Fraud</button>
+          <input class="sb" id="sb" placeholder="txn ID / country…" oninput="applyFilter()">
+          <button class="exp-btn" onclick="exportCSV()">⬇ Export</button>
+        </div>
+        <div class="tbl-wrap">
+          <div class="tbl-top"><span>Results</span><span class="rc" id="rc">—</span>
+            <span style="margin-left:auto;font-size:9px">↕ sort · click row to expand</span></div>
+          <div id="tblContainer">
+            <div class="empty"><div class="ei">🔬</div>
+              <div class="et">Awaiting inference</div>
+              <div class="es">1. Upload <code>sample_input.csv</code><br>
+              2. Click <strong>RUN INFERENCE</strong><br>
+              3. Results hit <code>POST /score/batch</code> → real pickle model</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- History tab -->
+      <div id="tab-history" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+          <span style="font-family:var(--mono);font-size:11px;color:var(--dim2)">Your last 50 scored transactions</span>
+          <button class="exp-btn" onclick="loadHistory()">↺ Refresh</button>
+        </div>
+        <div class="tbl-wrap">
+          <div id="histContainer"><div class="hist-empty">Load history to see past scores</div></div>
+        </div>
+      </div>
+
+      <!-- Admin tab -->
+      <div id="tab-admin" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+          <span style="font-family:var(--mono);font-size:11px;color:var(--dim2)">Registered users</span>
+          <button class="exp-btn" onclick="loadUsers()">↺ Refresh</button>
+        </div>
+        <div class="tbl-wrap">
+          <div id="adminContainer"><div class="hist-empty">Click Refresh to load users</div></div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Config ────────────────────────────────────────────────────────────────────
+const API = 'http://localhost:8000';
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let token     = localStorage.getItem('fs_token') || '';
+let currentUser = JSON.parse(localStorage.getItem('fs_user') || 'null');
+let rawRows   = [];
+let results   = [];
+let filtered  = [];
+let curFilter = 'ALL';
+let sortCol   = 'fraud_probability';
+let sortDir   = -1;
+let expandedId= null;
+let threshold = 0.416;
+
+// ── Auth helpers ──────────────────────────────────────────────────────────────
+async function apiFetch(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const res = await fetch(`${API}${path}`, { ...opts, headers });
+  if (res.status === 429) { showToast('Rate limit hit — wait a moment', 'err'); throw new Error('429'); }
+  return res;
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach((t,i) => t.classList.toggle('active', (i===0&&tab==='login')||(i===1&&tab==='register')));
+  document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
+  document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
+}
+
+async function doLogin(e) {
+  e.preventDefault();
+  const btn = document.getElementById('loginBtn');
+  const err = document.getElementById('loginErr');
+  err.classList.remove('show');
+  btn.disabled = true; btn.textContent = 'Signing in…';
+  try {
+    const res = await fetch(`${API}/auth/login`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ username: document.getElementById('l_user').value,
+                             password: document.getElementById('l_pw').value })
+    });
+    const data = await res.json();
+    if (!res.ok) { err.textContent = data.detail || 'Login failed'; err.classList.add('show'); return; }
+    token = data.access_token;
+    currentUser = { username: data.username, role: data.role };
+    localStorage.setItem('fs_token', token);
+    localStorage.setItem('fs_user', JSON.stringify(currentUser));
+    enterApp();
+  } catch(ex) {
+    err.textContent = 'Cannot reach API — is the server running? (python server.py)';
+    err.classList.add('show');
+  } finally { btn.disabled = false; btn.textContent = 'Sign In →'; }
+}
+
+async function doRegister(e) {
+  e.preventDefault();
+  const btn = document.getElementById('regBtn');
+  const err = document.getElementById('regErr');
+  const ok  = document.getElementById('regOk');
+  err.classList.remove('show'); ok.classList.remove('show');
+  btn.disabled = true; btn.textContent = 'Creating…';
+  try {
+    const res = await fetch(`${API}/auth/register`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        email:    document.getElementById('r_email').value,
+        username: document.getElementById('r_user').value,
+        password: document.getElementById('r_pw').value,
+        role:     document.getElementById('r_role').value,
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      const detail = Array.isArray(data.detail) ? data.detail.map(d=>d.msg).join(', ') : (data.detail || 'Registration failed');
+      err.textContent = detail; err.classList.add('show'); return;
+    }
+    ok.textContent = `✓ Account created for ${data.username}. You can now sign in.`;
+    ok.classList.add('show');
+    setTimeout(() => switchTab('login'), 1800);
+  } catch { err.textContent = 'Cannot reach API'; err.classList.add('show'); }
+  finally { btn.disabled = false; btn.textContent = 'Create Account →'; }
+}
+
+function checkPwStrength(pw) {
+  let score = 0;
+  if (pw.length >= 8) score++;
+  if (/[A-Z]/.test(pw)) score++;
+  if (/\d/.test(pw)) score++;
+  if (/[^a-zA-Z0-9]/.test(pw)) score++;
+  const bar = document.getElementById('pwBar');
+  const colors = ['var(--rx)','var(--rx)','var(--warn)','var(--go)'];
+  bar.style.width = (score * 25) + '%';
+  bar.style.background = colors[Math.max(0, score-1)];
+}
+
+function enterApp() {
+  document.getElementById('authWrap').style.display = 'none';
+  document.getElementById('appWrap').style.display  = 'flex';
+  document.getElementById('hdrUser').textContent    = currentUser.username;
+  const roleEl = document.getElementById('hdrRole');
+  roleEl.textContent = currentUser.role;
+  roleEl.className   = `hdr-role ${currentUser.role}`;
+  if (currentUser.role === 'admin') document.getElementById('adminTab').style.display = '';
+  loadMetrics();
+  addLog('info', `Authenticated as ${currentUser.username} [${currentUser.role}]`);
+}
+
+function logout() {
+  token = ''; currentUser = null;
+  localStorage.removeItem('fs_token'); localStorage.removeItem('fs_user');
+  location.reload();
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+function showTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  ['results','history','admin'].forEach(t => {
+    document.getElementById(`tab-${t}`).style.display = t === name ? '' : 'none';
+  });
+  if (name === 'history') loadHistory();
+  if (name === 'admin')   loadUsers();
+}
+
+// ── Metrics ───────────────────────────────────────────────────────────────────
+async function loadMetrics() {
+  try {
+    const res  = await apiFetch('/metrics');
+    if (!res.ok) return;
+    const data = await res.json();
+    document.getElementById('miAuc').textContent   = (data.roc_auc||0).toFixed(4);
+    document.getElementById('miAp').textContent    = (data.avg_precision||0).toFixed(4);
+    document.getElementById('miThresh').textContent= (data.threshold||0.416).toFixed(3);
+    threshold = data.threshold || 0.416;
+    document.getElementById('threshSlider').value = threshold;
+    document.getElementById('threshNum').textContent = threshold.toFixed(3);
+  } catch {}
+}
+
+// ── CSV upload ────────────────────────────────────────────────────────────────
+const REQUIRED = ['merchant_category','device_type','tx_country','amount','tx_hour',
+  'tx_dayofweek','freq_spike_1h','freq_spike_24h','merchant_risk','device_switch',
+  'timing_deviation_hrs','is_night_txn','dist_from_home_km','foreign_country',
+  'country_risk_score','dist_from_last_km','speed_kmh','impossible_travel',
+  'spend_deviation_pct','amount_vs_avg_ratio'];
+
+document.getElementById('csvFile').addEventListener('change', e => loadCSV(e.target.files[0]));
+const uz = document.getElementById('uploadZone');
+uz.addEventListener('dragover', e => { e.preventDefault(); uz.classList.add('drag'); });
+uz.addEventListener('dragleave', () => uz.classList.remove('drag'));
+uz.addEventListener('drop', e => { e.preventDefault(); uz.classList.remove('drag'); loadCSV(e.dataTransfer.files[0]); });
+
+function loadCSV(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    rawRows = parseCSV(ev.target.result);
+    if (!rawRows.length) { showToast('CSV appears empty', 'err'); return; }
+    const headers = Object.keys(rawRows[0]);
+    const missing = REQUIRED.filter(c => !headers.includes(c));
+    const ok = missing.length === 0;
+    uz.className = 'upload-zone ' + (ok ? 'ok' : 'err');
+    document.getElementById('uploadTitle').textContent = ok ? `✓ ${file.name}` : `⚠ ${file.name}`;
+    document.getElementById('uploadSub').textContent   = ok
+      ? `${rawRows.length} rows · ${headers.length} columns`
+      : `Missing: ${missing.slice(0,3).join(', ')}${missing.length>3?'…':''}`;
+    document.getElementById('runBtn').disabled = !ok;
+    if (ok) showToast(`${rawRows.length} rows loaded — ready`);
+    else    showToast(`Schema error: ${missing.length} columns missing`, 'err');
+  };
+  reader.readAsText(file);
+}
+
+function parseCSV(txt) {
+  const lines = txt.trim().split('\n');
+  const hdrs  = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g,''));
+  return lines.slice(1).filter(l=>l.trim()).map(line => {
+    const vals=[]; let cur='',inQ=false;
+    for(const c of line){ if(c==='"'){inQ=!inQ}else if(c===','&&!inQ){vals.push(cur.trim());cur=''}else cur+=c; }
+    vals.push(cur.trim());
+    const obj={};
+    hdrs.forEach((h,i) => { obj[h]=(vals[i]||'').replace(/^"|"$/g,''); });
+    return obj;
+  });
+}
+
+// ── Threshold ─────────────────────────────────────────────────────────────────
+document.getElementById('threshSlider').addEventListener('input', function() {
+  threshold = parseFloat(this.value);
+  document.getElementById('threshNum').textContent = threshold.toFixed(3);
+  document.getElementById('miThresh').textContent  = threshold.toFixed(3);
+});
+
+// ── Run inference (real API call) ────────────────────────────────────────────
+async function runBatch() {
+  if (!rawRows.length) return;
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true; btn.classList.add('loading');
+  btn.innerHTML = '<span class="spinner"></span> Scoring…';
+
+  showApiLog();
+  addLog('info', `POST /score/batch — ${rawRows.length} transactions`);
+
+  // Show progress
+  const pw = document.getElementById('progWrap');
+  const pf = document.getElementById('progFill');
+  const pl = document.getElementById('progLbl');
+  pw.style.display = 'block'; pf.style.width = '30%';
+  pl.textContent = 'Sending to FastAPI…';
+
+  try {
+    // Build request body — map CSV rows to TransactionIn schema
+    const transactions = rawRows.map((r, i) => ({
+      txn_id:              r.txn_id || `CSV_${i}`,
+      merchant_category:   r.merchant_category,
+      device_type:         r.device_type,
+      tx_country:          r.tx_country,
+      amount:              parseFloat(r.amount) || 0,
+      tx_hour:             parseInt(r.tx_hour) || 0,
+      tx_dayofweek:        parseInt(r.tx_dayofweek) || 0,
+      freq_spike_1h:       parseFloat(r.freq_spike_1h) || 0,
+      freq_spike_24h:      parseFloat(r.freq_spike_24h) || 0,
+      unusual_merchant:    parseFloat(r.unusual_merchant) || 0,
+      merchant_risk:       parseFloat(r.merchant_risk) || 0,
+      device_switch:       parseFloat(r.device_switch) || 0,
+      timing_deviation_hrs:parseFloat(r.timing_deviation_hrs) || 0,
+      is_night_txn:        parseFloat(r.is_night_txn) || 0,
+      dist_from_home_km:   parseFloat(r.dist_from_home_km) || 0,
+      foreign_country:     parseFloat(r.foreign_country) || 0,
+      country_risk_score:  parseFloat(r.country_risk_score) || 0,
+      dist_from_last_km:   parseFloat(r.dist_from_last_km) || 0,
+      speed_kmh:           parseFloat(r.speed_kmh) || 0,
+      impossible_travel:   parseFloat(r.impossible_travel) || 0,
+      spend_deviation_pct: parseFloat(r.spend_deviation_pct) || 0,
+      amount_vs_avg_ratio: parseFloat(r.amount_vs_avg_ratio) || 0,
+    }));
+
+    pf.style.width = '60%'; pl.textContent = 'Model scoring…';
+
+    const res  = await apiFetch('/score/batch', {
+      method:'POST',
+      body: JSON.stringify({ transactions })
+    });
+
+    pf.style.width = '90%';
+
+    if (!res.ok) {
+      const err = await res.json();
+      const msg = err.detail || 'Scoring failed';
+      addLog('err', `${res.status} ${msg}`);
+      showToast(msg, 'err');
+      return;
+    }
+
+    const data = await res.json();
+    pf.style.width = '100%';
+    pl.textContent = `✓ ${data.count} scored in ${data.total_ms.toFixed(1)}ms`;
+
+    addLog('ok', `200 OK — ${data.count} scored · ${data.fraud_count} fraud · ${data.total_ms.toFixed(1)}ms`);
+
+    results  = data.results;
+    updateStats(data);
+    applyFilter();
+    showToast(`${data.count} transactions scored · ${data.fraud_count} fraud flagged`);
+
+  } catch(ex) {
+    addLog('err', ex.message || 'Network error');
+    showToast('Cannot reach API server — run: python server.py', 'err');
+  } finally {
+    btn.disabled = false; btn.classList.remove('loading');
+    btn.innerHTML = '⚡ RUN INFERENCE';
+  }
+}
+
+// ── Stats ─────────────────────────────────────────────────────────────────────
+function updateStats(data) {
+  document.getElementById('sTotal').textContent  = data.count;
+  document.getElementById('sFraud').textContent  = data.fraud_count;
+  document.getElementById('sFraudPct').textContent = data.count > 0 ? `${((data.fraud_count/data.count)*100).toFixed(1)}%` : '—';
+  document.getElementById('sLegit').textContent  = data.count - data.fraud_count;
+  document.getElementById('sCrit').textContent   = data.results.filter(r=>r.risk_level==='CRITICAL').length;
+  document.getElementById('sMs').textContent     = data.total_ms.toFixed(1);
+}
+
+// ── Filter / Sort ─────────────────────────────────────────────────────────────
+function setFilter(f, btn) {
+  curFilter = f;
+  document.querySelectorAll('.fbtn').forEach(b => b.classList.remove('a','c','h','m','l'));
+  const cls = {CRITICAL:'c',HIGH:'h',MEDIUM:'m',LOW:'l'};
+  btn.classList.add('a'); if(cls[f]) btn.classList.add(cls[f]);
+  applyFilter();
+}
+function applyFilter() {
+  const q = (document.getElementById('sb').value||'').toLowerCase();
+  filtered = results.filter(r => {
+    const fm = curFilter==='ALL'?true:curFilter==='FRAUD'?r.is_fraud:r.risk_level===curFilter;
+    const sm = !q||r.txn_id.toLowerCase().includes(q)||
+      (r.tx_country||'').toLowerCase().includes(q)||
+      (r.merchant_category||'').toLowerCase().includes(q);
+    return fm && sm;
+  });
+  sortRows(); renderTable();
+}
+function sortRows() {
+  filtered.sort((a,b) => {
+    const av=a[sortCol],bv=b[sortCol];
+    if(typeof av==='number'&&typeof bv==='number') return (av-bv)*sortDir;
+    return String(av).localeCompare(String(bv))*sortDir;
+  });
+}
+function setSortCol(col) {
+  sortDir = sortCol===col ? sortDir*-1 : -1; sortCol=col;
+  sortRows(); renderTable();
+}
+
+// ── Table ─────────────────────────────────────────────────────────────────────
+function probCol(p) {
+  if(p>=.70) return 'var(--rx)';
+  if(p>=.40) return 'var(--warn)';
+  if(p>=.15) return 'var(--info)';
+  return 'var(--go)';
+}
+const COLS=[
+  {k:'txn_id',l:'TXN ID'},{k:'scored_at',l:'Scored At'},
+  {k:'merchant_category',l:'Merchant'},{k:'risk_level',l:'Risk'},
+  {k:'fraud_probability',l:'Score'},{k:'is_fraud',l:'Verdict'},
+  {k:'latency_ms',l:'Lat ms'},
+];
+function renderTable() {
+  document.getElementById('rc').textContent = `${filtered.length} rows`;
+  const c = document.getElementById('tblContainer');
+  if(!filtered.length&&!results.length) return;
+  if(!filtered.length){
+    c.innerHTML=`<div class="empty"><div class="ei">🔍</div><div class="et">No matches</div></div>`; return;
+  }
+  const arw=d=>d===-1?'↓':'↑';
+  const thead=`<thead><tr>${COLS.map(col=>`<th onclick="setSortCol('${col.k}')" class="${sortCol===col.k?'sorted':''}">${col.l}${sortCol===col.k?arw(sortDir):'↕'}</th>`).join('')}</tr></thead>`;
+  const tbody = filtered.map(r => {
+    const pct=Math.round(r.fraud_probability*100);
+    const col=probCol(r.fraud_probability);
+    const isExp=expandedId===r.txn_id;
+    const bCls={CRITICAL:'bC',HIGH:'bH',MEDIUM:'bM',LOW:'bL'}[r.risk_level]||'bL';
+    const time=(r.scored_at||'').replace('T',' ').slice(0,19);
+
+    const main=`<tr onclick="toggleExp('${r.txn_id}')" class="${isExp?'exp':''}">
+      <td style="font-family:var(--mono);color:var(--info);font-size:11px">${r.is_fraud?'⚠ ':''}${r.txn_id}</td>
+      <td style="font-family:var(--mono);font-size:10px;color:var(--dim2)">${time}</td>
+      <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis">${r.merchant_category||'—'}</td>
+      <td><span class="badge ${bCls}">${r.risk_level}</span></td>
+      <td><div class="pc"><div class="pb"><div class="pf" style="width:${pct}%;background:${col}"></div></div><span class="pv" style="color:${col}">${r.fraud_probability.toFixed(4)}</span></div></td>
+      <td style="font-family:var(--mono);font-size:11px;font-weight:700;color:${r.is_fraud?'var(--rx)':'var(--go)'}">${r.is_fraud?'FRAUD':'LEGIT'}</td>
+      <td style="font-family:var(--mono);font-size:10px;color:var(--dim2)">${r.latency_ms}</td>
+    </tr>`;
+
+    if(!isExp) return main;
+
+    const sigs=r.triggered_signals.length
+      ? r.triggered_signals.map(s=>`<div class="sig">⚠ ${s}</div>`).join('')
+      : '<div class="sig-none">✓ No signals triggered</div>';
+
+    const detail=`<tr class="detail-tr"><td colspan="${COLS.length}">
+      <div class="dp">
+        <div>
+          <div class="dp-h">Transaction</div>
+          ${[['Txn ID',r.txn_id],['Scored by',r.scored_by],['Model',r.model_version],
+             ['Scored at',time],['Latency',r.latency_ms+'ms']
+            ].map(([k,v])=>`<div class="dp-r"><span class="dk">${k}</span><span class="dv">${v}</span></div>`).join('')}
+        </div>
+        <div>
+          <div class="dp-h">Triggered Signals</div>
+          <div class="sig-list">${sigs}</div>
+        </div>
+        <div>
+          <div class="dp-h">Model Output</div>
+          ${[['Fraud prob',(r.fraud_probability*100).toFixed(2)+'%'],
+             ['Decision',r.is_fraud?'⚠ FRAUD':'✓ LEGIT'],
+             ['Risk level',r.risk_level],
+             ['Threshold',threshold.toFixed(3)],
+            ].map(([k,v])=>`<div class="dp-r"><span class="dk">${k}</span><span class="dv ${v.includes('⚠')?'flag':''}">${v}</span></div>`).join('')}
+          <div class="rec r${r.risk_level[0]}">${r.recommendation}</div>
+        </div>
+      </div>
+    </td></tr>`;
+    return main+detail;
+  }).join('');
+  c.innerHTML=`<table>${thead}<tbody>${tbody}</tbody></table>`;
+}
+function toggleExp(id){expandedId=expandedId===id?null:id;renderTable();}
+
+// ── History ───────────────────────────────────────────────────────────────────
+async function loadHistory() {
+  const c = document.getElementById('histContainer');
+  c.innerHTML = '<div class="hist-empty"><span class="spinner"></span> Loading…</div>';
+  try {
+    const res  = await apiFetch('/score/history?limit=50');
+    const data = await res.json();
+    if(!data.length){c.innerHTML='<div class="hist-empty">No scored transactions yet</div>';return;}
+    const rows=data.map(r=>`<tr>
+      <td style="font-family:var(--mono);color:var(--info);font-size:11px">${r.txn_id||'—'}</td>
+      <td><span class="badge ${({CRITICAL:'bC',HIGH:'bH',MEDIUM:'bM',LOW:'bL'})[r.risk_level]||'bL'}">${r.risk_level}</span></td>
+      <td style="font-family:var(--mono);font-size:11px;color:${r.is_fraud?'var(--rx)':'var(--go)'}">${r.is_fraud?'FRAUD':'LEGIT'}</td>
+      <td style="font-family:var(--mono);font-size:11px">${(r.fraud_prob||0).toFixed(4)}</td>
+      <td style="font-family:var(--mono);font-size:10px;color:var(--dim2)">${(r.scored_at||'').replace('T',' ').slice(0,19)}</td>
+      <td style="font-family:var(--mono);font-size:10px;color:var(--dim2)">${r.latency_ms||'—'}ms</td>
+    </tr>`).join('');
+    c.innerHTML=`<table><thead><tr><th>Txn ID</th><th>Risk</th><th>Verdict</th><th>Prob</th><th>Scored At</th><th>Latency</th></tr></thead><tbody>${rows}</tbody></table>`;
+  } catch { c.innerHTML='<div class="hist-empty">Failed to load history</div>'; }
+}
+
+// ── Admin ─────────────────────────────────────────────────────────────────────
+async function loadUsers() {
+  const c = document.getElementById('adminContainer');
+  c.innerHTML = '<div class="hist-empty"><span class="spinner"></span> Loading…</div>';
+  try {
+    const res  = await apiFetch('/admin/users');
+    if(res.status===403){c.innerHTML='<div class="hist-empty">Admin access required</div>';return;}
+    const data = await res.json();
+    const rows=data.map(u=>`<tr>
+      <td style="font-family:var(--mono);color:var(--info);font-size:11px">${u.username}</td>
+      <td style="font-size:11px">${u.email}</td>
+      <td><span class="hdr-role ${u.role}" style="display:inline-block">${u.role}</span></td>
+      <td style="font-family:var(--mono);font-size:10px;color:${u.is_active?'var(--go)':'var(--rx)'}">${u.is_active?'active':'disabled'}</td>
+      <td style="font-family:var(--mono);font-size:10px;color:var(--dim2)">${(u.created_at||'').slice(0,10)}</td>
+      <td style="font-family:var(--mono);font-size:10px;color:var(--dim2)">${u.last_login?(u.last_login).replace('T',' ').slice(0,16):'never'}</td>
+    </tr>`).join('');
+    c.innerHTML=`<table><thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Created</th><th>Last Login</th></tr></thead><tbody>${rows}</tbody></table>`;
+  } catch { c.innerHTML='<div class="hist-empty">Failed to load users</div>'; }
+}
+
+// ── Export ────────────────────────────────────────────────────────────────────
+function exportCSV() {
+  if(!results.length){showToast('No results to export','err');return;}
+  const cols=['txn_id','fraud_probability','risk_level','is_fraud','triggered_signals','recommendation','latency_ms','scored_by','scored_at'];
+  const hdr=cols.join(',');
+  const rows=results.map(r=>cols.map(c=>{
+    const v=c==='triggered_signals'?r[c].join(' | '):c==='is_fraud'?(r[c]?'FRAUD':'LEGIT'):r[c];
+    return typeof v==='string'&&v.includes(',') ? `"${v}"`:v;
+  }).join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([hdr+'\n'+rows],{type:'text/csv'}));
+  a.download=`fraud_results_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  showToast(`Exported ${results.length} rows`);
+}
+
+// ── API log ───────────────────────────────────────────────────────────────────
+function showApiLog(){document.getElementById('apiLog').classList.add('show')}
+function addLog(type,msg){
+  const log=document.getElementById('apiLog');
+  const t=new Date().toISOString().slice(11,23);
+  const cls={ok:'log-ok',err:'log-err',info:'log-info'}[type]||'';
+  log.innerHTML+=`<div class="log-line"><span class="log-time">${t}</span><span class="${cls}">${msg}</span></div>`;
+  log.scrollTop=log.scrollHeight;
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+function showToast(msg,type='ok'){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.className=`toast t-${type} show`;
+  clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+if (token && currentUser) {
+  // Verify token is still valid
+  fetch(`${API}/auth/me`,{headers:{Authorization:`Bearer ${token}`}})
+    .then(r => { if(r.ok) enterApp(); else logout(); })
+    .catch(() => enterApp());   // server offline — still enter, errors shown on scoring
+} else {
+  document.getElementById('authWrap').style.display='flex';
+}
+</script>
+</body>
+</html>
